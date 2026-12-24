@@ -36,26 +36,31 @@ namespace StationSignage
         public void OnLoad(UpdateSystem updateSystem)
         {
             log.Info(nameof(OnLoad));
+            try
+            {
+                if (GameManager.instance.modManager.TryGetExecutableAsset(this, out var asset))
+                    log.Info($"Current mod asset at {asset.path}");
+                m_Setting = new Settings(this);
+                m_Setting.RegisterInOptionsUI();
+                GameManager.instance.localizationManager.AddSource("en-US", new LocaleEn(m_Setting));
+                AssetDatabase.global.LoadSettings(nameof(StationSignage), m_Setting, new Settings(this));
+                RegisterBaseModificationSystems(updateSystem);
+                //updateSystem.UpdateAt<SS_LineStatusSystem>(SystemUpdatePhase.UIUpdate);
+                //updateSystem.UpdateAt<SS_RoutePathWatchSystem>(SystemUpdatePhase.Modification1);
+                //updateSystem.UpdateAt<SS_WaypointConnectionsSystem>(SystemUpdatePhase.Modification1);
+                //updateSystem.UpdateAfter<SS_VehiclePathWatchSystem>(SystemUpdatePhase.MainLoop);
+                //updateSystem.UpdateAfter<SS_PlatformMappingSystem>(SystemUpdatePhase.UIUpdate);
+                //updateSystem.UpdateAfter<SS_IncomingVehicleSystem>(SystemUpdatePhase.MainLoop);
+                //updateSystem.UpdateAfter<SS_ApplyRouteWatchSystem>(SystemUpdatePhase.ApplyTool);
+                //updateSystem.UpdateAfter<SS_BuildingLineCacheSystem>(SystemUpdatePhase.MainLoop);
 
-            if (GameManager.instance.modManager.TryGetExecutableAsset(this, out var asset))
-                log.Info($"Current mod asset at {asset.path}");
-            m_Setting = new Settings(this);
-            m_Setting.RegisterInOptionsUI();
-            GameManager.instance.localizationManager.AddSource("en-US", new LocaleEn(m_Setting));
-            AssetDatabase.global.LoadSettings(nameof(StationSignage), m_Setting, new Settings(this));
-
-            RegisterBaseModificationSystems(updateSystem);
-            //updateSystem.UpdateAt<SS_LineStatusSystem>(SystemUpdatePhase.UIUpdate);
-            //updateSystem.UpdateAt<SS_RoutePathWatchSystem>(SystemUpdatePhase.Modification1);
-            //updateSystem.UpdateAt<SS_WaypointConnectionsSystem>(SystemUpdatePhase.Modification1);
-            //updateSystem.UpdateAfter<SS_VehiclePathWatchSystem>(SystemUpdatePhase.MainLoop);
-            //updateSystem.UpdateAfter<SS_PlatformMappingSystem>(SystemUpdatePhase.UIUpdate);
-            //updateSystem.UpdateAfter<SS_IncomingVehicleSystem>(SystemUpdatePhase.MainLoop);
-            //updateSystem.UpdateAfter<SS_ApplyRouteWatchSystem>(SystemUpdatePhase.ApplyTool);
-            //updateSystem.UpdateAfter<SS_BuildingLineCacheSystem>(SystemUpdatePhase.MainLoop);
-
-            MainThreadDispatcher.RegisterUpdater(DoWhenLoaded);
-            (AssetDatabase<ParadoxMods>.instance.dataSource as ParadoxModsDataSource).onAfterActivePlaysetOrModStatusChanged += DoWhenLoaded;
+                MainThreadDispatcher.RegisterUpdater(DoWhenLoaded);
+                (AssetDatabase<ParadoxMods>.instance.dataSource as ParadoxModsDataSource).onAfterActivePlaysetOrModStatusChanged += DoWhenLoaded;
+            }
+            catch (Exception e)
+            {
+                log.Error($"Error in {nameof(OnLoad)}: {e}");
+            }
         }
         private void RegisterBaseModificationSystems(UpdateSystem updateSystem)
         {
@@ -93,12 +98,21 @@ namespace StationSignage
         private bool isLoaded = false;
         private void DoWhenLoaded()
         {
-            if (isLoaded) return;
-            log.Info($"Loading patches");
-            if (!DoPatches()) return;
-            RegisterModFiles();
-            isLoaded = true;
-            (AssetDatabase<ParadoxMods>.instance.dataSource as ParadoxModsDataSource).onAfterActivePlaysetOrModStatusChanged -= DoWhenLoaded;
+            try
+            {
+                if (isLoaded) return;
+                log.Info($"Loading patches");
+                if (!DoPatches()) return;
+                RegisterModFiles();
+                isLoaded = true;
+
+                (AssetDatabase<ParadoxMods>.instance.dataSource as ParadoxModsDataSource).onAfterActivePlaysetOrModStatusChanged -= DoWhenLoaded;
+            }
+            catch (Exception e)
+            {
+                log.Error($"Error while loading patches: {e}");
+                return;
+            }
         }
 
         private void RegisterModFiles()
